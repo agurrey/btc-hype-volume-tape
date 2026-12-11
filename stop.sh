@@ -5,8 +5,8 @@ cd "$(dirname "$0")"
 if [[ -f data/app.pid ]] && kill -0 "$(cat data/app.pid)" 2>/dev/null; then
   kill "$(cat data/app.pid)"
   rm -f data/app.pid
-  echo "BTC volume tape detenido"
+  echo "BTC/HYPE volume tape detenido"
 else
   rm -f data/app.pid
-  echo "BTC volume tape no estaba activo"
+  echo "BTC/HYPE volume tape no estaba activo"
 fi

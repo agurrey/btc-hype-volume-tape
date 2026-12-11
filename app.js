@@ -8,6 +8,12 @@ const MARKETS = {
     alertsNode: document.getElementById('alerts-kraken'),
     emptyNode: document.getElementById('empty-kraken'),
     statusNode: document.getElementById('kraken-status')
+  },
+  HYPERLIQUID: {
+    coin: 'HYPE', title: 'HYPE · Hyperliquid perp', decimals: 0,
+    alertsNode: document.getElementById('alerts-hyperliquid'),
+    emptyNode: document.getElementById('empty-hyperliquid'),
+    statusNode: document.getElementById('hyperliquid-status')
   }
 };
 let snapshot = { alerts: [], venues: [], muted: false };

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BTC + HYPE Tape</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header>
+    <span class="mark">B/H</span>
+    <span id="feed-status" class="feed-status" title="Conectando"></span>
+    <div class="controls">
+      <button id="pause" type="button" title="Pausar vista" aria-label="Pausar vista">II</button>
+      <button id="mute" type="button" title="Silenciar" aria-label="Silenciar">ON</button>
+    </div>
+  </header>
+  <div id="activity-bubble" class="activity-bubble" aria-hidden="true"></div>
+  <main class="dual-tape">
+    <section class="tape-column" aria-label="BTC en Kraken">
+      <h2 class="column-header"><span id="kraken-status" class="venue-status"></span>BTC</h2>
+      <div id="alerts-kraken" class="alerts"></div>
+      <div id="empty-kraken" class="empty">···</div>
+    </section>
+    <section class="tape-column" aria-label="HYPE en Hyperliquid">
+      <h2 class="column-header"><span id="hyperliquid-status" class="venue-status"></span>HYPE</h2>
+      <div id="alerts-hyperliquid" class="alerts"></div>
+      <div id="empty-hyperliquid" class="empty">···</div>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

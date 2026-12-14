@@ -3,14 +3,8 @@ const activityNode = document.getElementById('activity-bubble');
 const pauseNode = document.getElementById('pause');
 const muteNode = document.getElementById('mute');
 const MARKETS = {
-  KRAKEN: {
-    coin: 'BTC', title: 'BTC · Kraken spot', decimals: 2,
-    alertsNode: document.getElementById('alerts-kraken'),
-    emptyNode: document.getElementById('empty-kraken'),
-    statusNode: document.getElementById('kraken-status')
-  },
   HYPERLIQUID: {
-    coin: 'HYPE', title: 'HYPE · Hyperliquid perp', decimals: 0,
+    coin: 'BTC', title: 'BTC · Hyperliquid perp', decimals: 2,
     alertsNode: document.getElementById('alerts-hyperliquid'),
     emptyNode: document.getElementById('empty-hyperliquid'),
     statusNode: document.getElementById('hyperliquid-status')
@@ -37,7 +31,7 @@ function showActivity(alert) {
   const direction = ['positive', 'negative'].includes(alert.direction) ? alert.direction : 'neutral';
   setLastActive(alert);
   clearTimeout(activityTimeout);
-  activityNode.textContent = alert.venue === 'KRAKEN' ? 'B' : 'H';
+  activityNode.textContent = 'B';
   activityNode.className = `activity-bubble ${direction}`;
   void activityNode.offsetWidth;
   activityNode.classList.add('visible');

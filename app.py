@@ -16,7 +16,7 @@ from aiohttp import WSMsgType, web
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
-DATABASE = DATA / "btc_tape.db"
+DATABASE = DATA / "btc_hyperliquid_tape.db"
 LOCK_FILE = DATA / "app.lock"
 HOST = "127.0.0.1"
 PORT = 8791
@@ -25,13 +25,9 @@ PERIOD = 20
 LEVELS = (3.5, 5.0, 8.0)
 THRESHOLD = LEVELS[0]
 WARMUP_BARS = PERIOD
-KRAKEN_WS = "wss://ws.kraken.com/v2"
-KRAKEN_OHLC = "https://api.kraken.com/0/public/OHLC"
-KRAKEN_SYMBOL = "BTC/USD"
-KRAKEN_PAIR = "XBTUSD"
 HYPERLIQUID_WS = "wss://api.hyperliquid.xyz/ws"
 HYPERLIQUID_INFO = "https://api.hyperliquid.xyz/info"
-COINS = {"KRAKEN": "BTC", "HYPERLIQUID": "HYPE"}
+COINS = {"HYPERLIQUID": "BTC"}
 SOUNDS = {
     3.5: ROOT / "sounds" / "volume.wav",
     5.0: ROOT / "sounds" / "volume-strong.wav",
@@ -51,7 +47,7 @@ def fetch_json(url, body=None, params=None):
     if params:
         url += "?" + urllib.parse.urlencode(params)
     data = json.dumps(body).encode() if body is not None else None
-    headers = {"User-Agent": "btc-hype-volume-tape/1.0"}
+    headers = {"User-Agent": "btc-volume-tape/1.0"}
     if data is not None:
         headers["Content-Type"] = "application/json"
     request = urllib.request.Request(url, data=data, headers=headers)
@@ -263,57 +259,20 @@ class TapeStore:
         self.connection.commit()
 
 
-def fetch_kraken_candles():
-    data = fetch_json(KRAKEN_OHLC, params={"pair": KRAKEN_PAIR, "interval": 1})
-    if data.get("error"):
-        raise RuntimeError(", ".join(data["error"]))
-    raw = next((value for value in data.get("result", {}).values() if isinstance(value, list)), [])
-    if not raw:
-        raise RuntimeError("Kraken no devolvio velas XBTUSD")
-    current_bar = int(time.time() * 1000) // MINUTE_MS * MINUTE_MS
-    closed = []
-    for candle in raw:
-        bar_open = int(candle[0]) * 1000
-        if bar_open >= current_bar:
-            continue
-        bar = new_bar(bar_open, candle[4])
-        bar["volume"] = float(candle[6])
-        bar["notional"] = bar["volume"] * bar["price"]
-        closed.append(bar)
-    if len(closed) < PERIOD:
-        raise RuntimeError("Kraken no devolvio suficientes velas XBTUSD")
-    return closed[-500:], float(raw[-1][4])
-
-
-def kraken_trades(message):
-    if message.get("channel") != "trade":
-        return []
-    return [
-        {
-            "price": float(trade["price"]),
-            "size": float(trade["qty"]),
-            "side": trade["side"],
-            "time_ms": parse_time(trade["timestamp"]),
-        }
-        for trade in message.get("data", [])
-        if trade.get("symbol") == KRAKEN_SYMBOL
-    ]
-
-
 def fetch_hyperliquid_candles():
     end = int(time.time() * 1000)
     current_bar = end // MINUTE_MS * MINUTE_MS
     data = fetch_json(HYPERLIQUID_INFO, {
         "type": "candleSnapshot",
         "req": {
-            "coin": "HYPE",
+            "coin": "BTC",
             "interval": "1m",
             "startTime": current_bar - (PERIOD + 2) * MINUTE_MS,
             "endTime": end,
         },
     })
     if not data:
-        raise RuntimeError("Hyperliquid no devolvio velas HYPE")
+        raise RuntimeError("Hyperliquid no devolvio velas BTC")
     closed = []
     for candle in data:
         bar_open = int(candle["t"])
@@ -324,7 +283,7 @@ def fetch_hyperliquid_candles():
         bar["notional"] = bar["volume"] * bar["price"]
         closed.append(bar)
     if len(closed) < PERIOD:
-        raise RuntimeError("Hyperliquid no devolvio suficientes velas HYPE")
+        raise RuntimeError("Hyperliquid no devolvio suficientes velas BTC")
     return closed[-500:], float(data[-1]["c"])
 
 
@@ -339,7 +298,7 @@ def hyperliquid_trades(message):
             "time_ms": int(trade["time"]),
         }
         for trade in message.get("data", [])
-        if trade.get("coin") == "HYPE"
+        if trade.get("coin") == "BTC"
     ]
 
 
@@ -369,7 +328,7 @@ class TapeHub:
                 self.alerts.append(alert)
         self.clients = set()
         self.muted = False
-        self.selected_market = "KRAKEN"
+        self.selected_market = "HYPERLIQUID"
 
     def snapshot(self):
         return {
@@ -404,8 +363,7 @@ class TapeHub:
     async def sync_market(self, venue):
         market = MinuteMarket()
         current_bar = int(time.time() * 1000) // MINUTE_MS * MINUTE_MS
-        fetch_candles = fetch_kraken_candles if venue == "KRAKEN" else fetch_hyperliquid_candles
-        closed, price = await asyncio.to_thread(fetch_candles)
+        closed, price = await asyncio.to_thread(fetch_hyperliquid_candles)
         self.store.replace_bars(venue, closed)
         market.start(current_bar, price, closed)
         market.synced_at = int(time.time() * 1000)
@@ -444,26 +402,12 @@ class TapeHub:
     async def collector(self, venue):
         while True:
             try:
-                if venue == "KRAKEN":
-                    ws_url = KRAKEN_WS
-                    subscription = {
-                        "method": "subscribe",
-                        "params": {
-                            "channel": "trade",
-                            "symbol": [KRAKEN_SYMBOL],
-                            "snapshot": False,
-                        },
-                    }
-                    parse_trades = kraken_trades
-                else:
-                    ws_url = HYPERLIQUID_WS
-                    subscription = {
-                        "method": "subscribe",
-                        "subscription": {"type": "trades", "coin": "HYPE"},
-                    }
-                    parse_trades = hyperliquid_trades
+                subscription = {
+                    "method": "subscribe",
+                    "subscription": {"type": "trades", "coin": "BTC"},
+                }
                 async with websockets.connect(
-                    ws_url,
+                    HYPERLIQUID_WS,
                     open_timeout=15,
                     close_timeout=3,
                     ping_interval=20,
@@ -477,7 +421,7 @@ class TapeHub:
                         message = json.loads(raw)
                         if message.get("success") is False or message.get("type") == "error" or message.get("channel") == "error":
                             raise RuntimeError(message.get("error") or message.get("data") or message.get("message", "Error de suscripcion"))
-                        for trade in parse_trades(message):
+                        for trade in hyperliquid_trades(message):
                             await self.process_trade(venue, trade)
             except asyncio.CancelledError:
                 raise
@@ -530,7 +474,7 @@ async def main():
     await runner.setup()
     site = web.TCPSite(runner, HOST, PORT)
     await site.start()
-    log(f"BTC/HYPE volume tape disponible en http://{HOST}:{PORT}")
+    log(f"BTC Hyperliquid volume tape disponible en http://{HOST}:{PORT}")
     collectors = [asyncio.create_task(hub.collector(venue)) for venue in COINS]
     try:
         await asyncio.gather(*collectors)

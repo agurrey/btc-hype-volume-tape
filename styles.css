@@ -11,8 +11,8 @@ button { min-width: 26px; height: 22px; padding: 0 5px; border: 1px solid #30363
 #mute { min-width: 34px; }
 button:hover { border-color: #6b7280; color: #e5e7eb; }
 button.active { border-color: #facc15; color: #facc15; }
-.dual-tape { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: hidden; }
-.tape-column { min-width: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #272c30 transparent; }
+.tape-layout { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+.tape-column { flex: 1; min-width: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #272c30 transparent; }
 .tape-column.last-active.positive { --activity-color: #4ade80; --activity-rgb: 74, 222, 128; }
 .tape-column.last-active.negative { --activity-color: #f87171; --activity-rgb: 248, 113, 113; }
 .tape-column.last-active.neutral { --activity-color: #d1d5db; --activity-rgb: 156, 163, 175; }
